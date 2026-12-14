@@ -2,7 +2,7 @@
 
 > Contexto completo y **concretado** de la idea, para retomarla, compartirla o alimentarla a otra herramienta.
 > Moneda de referencia: **USD** (El Salvador está dolarizado).
-> Última actualización: 2026-12-11
+> Última actualización: 2026-12-14
 
 ---
 
@@ -80,13 +80,15 @@ El filtrado inicial de candidatos es el cuello de botella de la contratación:
 
 1. El jefe de RH le explica a una IA, en lenguaje natural, cómo es el procedimiento de contratación de la empresa.
 2. La IA lo convierte en **plantillas de flujo (steps)** y las guarda como **dato** en el sistema (una por tipo de puesto: p. ej. "Técnico", "Gerencial", "Operativo").
-3. Las plantillas quedan disponibles para que los head hunters las elijan al crear plazas.
+3. Las plantillas quedan disponibles para que los head hunters creen plazas dentro de ellas.
+
+> **Proceso → Plaza (modelo del producto).** El proceso es el **flujo / etapas por tipo de puesto** (p. ej. "Desarrollo"), **no** una rúbrica. Un mismo proceso agrupa varios puestos (Backend, Frontend, DevOps); por eso la **rúbrica se define en cada plaza**, no en el proceso. **Toda plaza se crea dentro de un proceso:** sin un proceso de "Desarrollo" no se puede crear la plaza "Desarrollador Backend". Ver [ADR 0003](adr/0003-modelo-proceso-plaza.md).
 
 ### 6.2 Operación (día a día, la hace el head hunter)
 
-1. El head hunter **da de alta una plaza** (ej. "Desarrollador Backend") llenando un **formulario**: título, descripción, años de experiencia, liderazgo, y las **skills obligatorias vs. deseables**.
-2. La IA **procesa y entiende** la plaza, convirtiéndola en una **rúbrica**.
-3. El head hunter **elige la plantilla de flujo** que aplica (y puede ajustarla).
+1. El head hunter **da de alta una plaza dentro de un proceso existente** (ej. "Desarrollador Backend" dentro del proceso "Desarrollo"); sin proceso no puede crearla. Llena un **formulario**: título, descripción, años de experiencia, liderazgo, y las **skills obligatorias vs. deseables** — la **rúbrica vive en la plaza** (Backend y DevOps piden distinto aunque compartan proceso).
+2. La IA **procesa y entiende** la plaza, convirtiéndola en una **rúbrica** (propone criterios desde la descripción; el head hunter ajusta).
+3. La plaza **hereda el flujo de etapas del proceso** (definido por el Admin RH) y puede ajustarlo para esa plaza.
 4. El sistema **genera un link público** de carga; el head hunter lo **abre** cuando quiere empezar a recibir CVs.
 5. El candidato entra por el link, **sube su CV y llena datos mínimos** (nombre, correo, teléfono). El backend lo guarda en el storage y registra la aplicación.
 6. Un evento dispara el **servicio de IA**, que:
@@ -431,8 +433,8 @@ Mismo software, tres niveles según quién compra:
 
 ## 12. Hoja de ruta por fases
 
-1. **MVP:** dar de alta plaza + formulario (obligatorias/deseables) + link de carga + extracción + **score explicable** + ranking + duplicados **solo por reglas (Capa 1)**. → Valida el "wow" del filtrado.
-2. **Fase 2:** plantillas de flujo + agente constructor + roles + envío de correos (validados) + duplicados con IA (Capa 2). → Plan Empresa.
+1. **MVP:** **procesos (definición de flujo por tipo de puesto)** + dar de alta plaza **dentro de un proceso** + rúbrica (obligatorias/deseables, **en la plaza**) + link de carga + extracción + **score explicable** + ranking + duplicados **solo por reglas (Capa 1)**. → Valida el "wow" del filtrado.
+2. **Fase 2:** **ejecución** del pipeline multi-etapa (los candidatos avanzan por las etapas) + roles ampliados + envío de correos (validados) + duplicados con IA (Capa 2). → Plan Empresa.
 3. **Fase 3:** autoagenda/calendario + auditoría + reportería avanzada. → Enterprise / contratos a medida.
 
 Cada fase **justifica subir de plan**: las funciones son la escalera de precios.
@@ -445,7 +447,8 @@ Cada fase **justifica subir de plan**: las funciones son la escalera de precios.
 
 **Entra (Fase 1):**
 - Cuentas multi-tenant con 2 roles: **Admin RH** y **head hunter**.
-- **Plazas:** CRUD + rúbrica obligatoria/deseable (formulario).
+- **Procesos de selección (definición):** el Admin RH define un proceso por tipo de puesto describiéndolo en lenguaje natural; la IA le propone sus **etapas** (editable). Las plazas se crean **dentro de** un proceso. *(La **ejecución** del pipeline multi-etapa y la autoagenda siguen fuera — ver abajo.)*
+- **Plazas:** CRUD **dentro de un proceso**; rúbrica obligatoria/deseable **en la plaza** (la IA la propone desde la descripción; el head hunter ajusta). Backend y DevOps del mismo proceso piden distinto.
 - **Link público** + página del candidato: nombre, correo, teléfono, **expectativa salarial**, CV (PDF). Recepción + storage.
 - **Servicio de IA** (`talentia-ai`): extracción + scoring explicable (`hydrogen`) + embeddings.
 - **Ranking:** score + desglose por criterio + **ver / descargar el PDF** del CV.
@@ -454,27 +457,28 @@ Cada fase **justifica subir de plan**: las funciones son la escalera de precios.
 - **1 plan de pago** (Stripe), sin excedente medido todavía.
 
 **Fuera (fases siguientes):**
-- Constructor de flujos, pipeline multi-etapa, autoagenda de entrevistas → Fase 2–3.
+- **Ejecución** del pipeline multi-etapa (candidatos avanzando por las etapas) y autoagenda de entrevistas → Fase 2–3. *(La **definición** del proceso y sus etapas sí entra al MVP.)*
 - Duplicados IA (Capa 2), excedente medido, `neon`/`carbon`, Enterprise, reportería, SSO, integraciones → Fase 2–3.
 
-**Pantallas (4):** (1) Plazas · (2) Crear/editar plaza + rúbrica · (3) Ranking + detalle del candidato · (4) Página pública de carga.
+**Pantallas del MVP:** (1) Plazas · (2) Procesos · (3) Definir proceso · (4) Crear/editar plaza + rúbrica · (5) Ranking + detalle del candidato · (6) Comparador de duplicados · (7) Página pública de carga. Más las de acceso: **Login** y **Registro de empresa**. Todas maquetadas en el canvas de diseño — ver [`docs/design/`](design/).
 
 **Repos:** `talentia` (monorepo front+back) y `talentia-ai` (Python, aparte). Ver §8.4.
 
 **Endpoints del servicio de IA en el MVP** (subconjunto de §8.2): `/v1/health`, `/v1/extract`, `/v1/score`, `/v1/duplicates/check`, `/v1/analyze`. El modelo llega en el request (model routing); la IA **devuelve JSON** y el backend persiste.
 
-**Tablas del MVP** (subconjunto del DER): `companies`, `users`, `vacancies`, `rubric_criteria`, `applications`, `scores`, `score_breakdown`, `cv_embeddings`, `duplicate_flags`, `plans`. **Fuera del MVP:** `flow_templates`, `flow_steps`, `candidate_flow_state`, `interviews`.
+**Tablas del MVP** (subconjunto del DER): `companies`, `users`, `processes`, `process_stages`, `vacancies` (con `process_id`), `rubric_criteria`, `applications`, `scores`, `score_breakdown`, `cv_embeddings`, `duplicate_flags`, `plans`. **Fuera del MVP:** `candidate_flow_state`, `interviews` (ejecución del pipeline). *(`processes` / `process_stages` son las antiguas `flow_templates` / `flow_steps`: ahora entran al MVP, pero solo su **definición**, no la ejecución.)*
 
-**Orden de construcción (7 hitos):**
+**Orden de construcción (8 hitos):**
 1. **Base:** multi-tenant + auth + roles.
-2. **Público:** link de carga + página del candidato + storage.
-3. **IA:** `talentia-ai` con extracción + scoring + embeddings.
-4. **Ranking:** listado con score, desglose y ver/descargar CV. → **end-to-end cerrado aquí.**
-5. **Duplicados:** Capa 1 + comparador con decisión.
-6. **Alertas:** CVs sin revisar / posibles duplicados.
-7. **Facturación:** 1 plan con Stripe.
+2. **Procesos:** definir proceso (descripción en lenguaje natural → etapas propuestas por IA); la plaza cuelga de un proceso.
+3. **Plazas + público:** crear/editar plaza dentro de un proceso (rúbrica en la plaza) + link de carga + página del candidato + storage.
+4. **IA:** `talentia-ai` con extracción + scoring + embeddings.
+5. **Ranking:** listado con score, desglose y ver/descargar CV. → **end-to-end cerrado aquí.**
+6. **Duplicados:** Capa 1 + comparador con decisión.
+7. **Alertas:** CVs sin revisar / posibles duplicados.
+8. **Facturación:** 1 plan con Stripe.
 
-> **En construcción:** hito 3 (`talentia-ai`) iniciado el 2026-12-11.
+> **En construcción:** hito 4 (`talentia-ai`) iniciado el 2026-12-11. Hito 1 (base multi-tenant + auth + roles) hecho el 2026-12-14.
 
 ### Diferenciadores clave para vender
 - **Score transparente y explicable** (menor riesgo legal, permiso de confiar en la IA).

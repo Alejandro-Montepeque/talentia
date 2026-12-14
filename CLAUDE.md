@@ -59,13 +59,19 @@ talentia/
   docs/
     contexto.md          documento maestro del producto
     adr/                 1 archivo por decisión de arquitectura
+    design/              sistema de diseño + inventario de pantallas (para maquetar)
   .github/workflows/ci.yml
   turbo.json  pnpm-workspace.yaml
 ```
 
-Módulos del backend: `auth` · `companies` (tenants) · `users` · `vacancies` · `rubrics` ·
-`flows` · `applications` · `scoring` · `duplicates` · `interviews` · `billing` ·
-`notifications`.
+Módulos del backend: `auth` · `companies` (tenants) · `users` · `processes` (flujo + etapas por
+tipo de puesto) · `vacancies` (cuelgan de un proceso) · `rubrics` (en la plaza) · `applications` ·
+`scoring` · `duplicates` · `interviews` · `billing` · `notifications`.
+
+**Modelo Proceso → Plaza:** el Admin RH define un **proceso** por tipo de puesto (p. ej.
+"Desarrollo") = flujo + etapas, que la IA propone desde una descripción. Las **plazas se crean
+dentro de un proceso** y cada plaza define **su propia rúbrica** (Backend y DevOps piden distinto).
+Ver `docs/adr/0003` y `docs/design/`.
 
 Patrón de cada módulo (igual en todos):
 ```
@@ -104,24 +110,27 @@ modules/vacancies/
 Que un head hunter publique una plaza, reciba CVs por un link público y vea un ranking con
 **score explicable** para decidir — de punta a punta.
 
-**Entra:** multi-tenant + 2 roles (Admin RH, head hunter) · plazas CRUD + rúbrica
-obligatoria/deseable · link público + página del candidato (nombre, correo, teléfono,
-expectativa salarial, CV PDF) + storage · integración con `talentia-ai` (extracción +
+**Entra:** multi-tenant + 2 roles (Admin RH, head hunter) · **procesos por tipo de puesto
+(definición: descripción → etapas que la IA propone)** · plazas CRUD **dentro de un proceso** +
+rúbrica obligatoria/deseable **en la plaza** · link público + página del candidato (nombre, correo,
+teléfono, expectativa salarial, CV PDF) + storage · integración con `talentia-ai` (extracción +
 scoring `hydrogen` + embeddings) · ranking con desglose y ver/descargar CV · duplicados
 **Capa 1 (reglas)** + comparador de 2 CVs con decisión humana · aprobar/descartar · alertas ·
 **1 plan de pago** (Stripe, sin excedente medido).
 
-**Fuera (fases 2–3):** constructor de flujos, pipeline multi-etapa, autoagenda de
-entrevistas, duplicados IA (Capa 2), excedente medido, `neon`/`carbon`, Enterprise,
-reportería, SSO.
+**Fuera (fases 2–3):** **ejecución** del pipeline multi-etapa (candidatos avanzando por las
+etapas), autoagenda de entrevistas, duplicados IA (Capa 2), excedente medido, `neon`/`carbon`,
+Enterprise, reportería, SSO. *(La **definición** del proceso y sus etapas sí entra al MVP.)*
 
-**Tablas del MVP:** `companies`, `users`, `vacancies`, `rubric_criteria`, `applications`,
-`scores`, `score_breakdown`, `cv_embeddings`, `duplicate_flags`, `plans`.
+**Tablas del MVP:** `companies`, `users`, `processes`, `process_stages`, `vacancies` (con
+`process_id`), `rubric_criteria`, `applications`, `scores`, `score_breakdown`, `cv_embeddings`,
+`duplicate_flags`, `plans`.
 
-**Orden de construcción (7 hitos):** 1) base multi-tenant + auth + roles · 2) link público +
-página del candidato + storage · 3) `talentia-ai` (extracción + scoring + embeddings — ya
-iniciado) · 4) ranking (end-to-end cerrado aquí) · 5) duplicados Capa 1 + comparador ·
-6) alertas · 7) facturación (1 plan Stripe).
+**Orden de construcción (8 hitos):** 1) base multi-tenant + auth + roles · 2) procesos (definir
+proceso: descripción → etapas) · 3) plazas dentro de un proceso + link público + página del
+candidato + storage · 4) `talentia-ai` (extracción + scoring + embeddings — ya iniciado) ·
+5) ranking (end-to-end cerrado aquí) · 6) duplicados Capa 1 + comparador · 7) alertas ·
+8) facturación (1 plan Stripe).
 
 ## Convenciones de trabajo
 
