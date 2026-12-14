@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { AppConfigModule } from './shared/config/config.module';
+import { PrismaModule } from './shared/database/prisma.module';
+import { JwtAuthGuard } from './shared/auth-guards/jwt-auth.guard';
+import { RolesGuard } from './shared/auth-guards/roles.guard';
+import { AuthModule } from './modules/auth/auth.module';
+import { CompaniesModule } from './modules/companies/companies.module';
+import { UsersModule } from './modules/users/users.module';
+import { HealthController } from './health.controller';
+
+@Module({
+  imports: [AppConfigModule, PrismaModule, AuthModule, CompaniesModule, UsersModule],
+  controllers: [HealthController],
+  providers: [
+    // Orden importa: autentica (JWT) y luego autoriza (roles). Ambos globales.
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
+})
+export class AppModule {}

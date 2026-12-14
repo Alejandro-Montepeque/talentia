@@ -1,0 +1,62 @@
+// Esquema Prisma — MVP Fase 1, hito 1 (base multi-tenant + auth + roles).
+// Migraciones ADITIVAS (regla #5). Las demás tablas del MVP (vacancies, applications,
+// scores, cv_embeddings, duplicate_flags, etc.) se agregan en hitos posteriores.
+// La extensión pgvector se habilita cuando llegue `cv_embeddings` (hito 3).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN_RH
+  HEAD_HUNTER
+}
+
+/// Catálogo global de planes (sin tenant). El MVP usa 1 plan.
+model Plan {
+  id            String    @id @default(cuid())
+  name          String
+  priceMonthly  Decimal   @db.Decimal(10, 2)
+  maxVacancies  Int
+  maxCvPerMonth Int
+  maxUsers      Int
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  companies     Company[]
+
+  @@map("plans")
+}
+
+/// La empresa ES el tenant. Todo dato de negocio cuelga de aquí por companyId.
+model Company {
+  id        String   @id @default(cuid())
+  name      String
+  planId    String
+  plan      Plan     @relation(fields: [planId], references: [id])
+  users     User[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("companies")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([companyId])
+  @@map("users")
+}
