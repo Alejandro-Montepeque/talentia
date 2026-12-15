@@ -9,12 +9,24 @@ export function BarraDecision({
   siLabel = 'Aprobar',
   noLabel = 'Descartar',
   nota = 'La IA ordena y explica; la decisión es tuya.',
+  estado,
+  onDecidir,
 }: {
   siLabel?: string;
   noLabel?: string;
   nota?: string;
+  /** Si se pasa, la barra es controlada por el estado real de la postulación. */
+  estado?: 'NEW' | 'APPROVED' | 'REJECTED';
+  /** Si se pasa, al decidir se persiste (p. ej. contra la API) en vez de solo marcar visualmente. */
+  onDecidir?: (decision: 'APPROVED' | 'REJECTED') => void;
 }) {
-  const [val, setVal] = useState<'si' | 'no' | null>(null);
+  const [valLocal, setValLocal] = useState<'si' | 'no' | null>(null);
+  const val = estado ? (estado === 'APPROVED' ? 'si' : estado === 'REJECTED' ? 'no' : null) : valLocal;
+
+  const decidir = (d: 'si' | 'no') => {
+    if (onDecidir) onDecidir(d === 'si' ? 'APPROVED' : 'REJECTED');
+    else setValLocal(val === d ? null : d);
+  };
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -22,7 +34,7 @@ export function BarraDecision({
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => setVal(val === 'no' ? null : 'no')}
+          onClick={() => decidir('no')}
           className={cn(
             'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-[13px] font-medium transition',
             val === 'no'
@@ -35,7 +47,7 @@ export function BarraDecision({
         </button>
         <button
           type="button"
-          onClick={() => setVal(val === 'si' ? null : 'si')}
+          onClick={() => decidir('si')}
           className={cn(
             'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-[13px] font-medium transition',
             val === 'si'

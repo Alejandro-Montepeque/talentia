@@ -22,4 +22,6 @@ export interface StoredCv {
 export interface CvStorage {
   /** Persiste el PDF de un candidato bajo un tenant y devuelve su ubicación. */
   save(tenantId: string, file: UploadedCv): Promise<StoredCv>;
+  /** Recupera los bytes del PDF por la `path` opaca que devolvió `save` (p. ej. para scoring). */
+  read(path: string): Promise<Buffer>;
 }

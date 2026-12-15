@@ -9,6 +9,7 @@ import type {
   ProcessSummary,
   ProposeStagesResponse,
   PublicVacancyResponse,
+  RankingResponse,
   RegisterCompanyRequest,
   Role,
   UpdateProcessRequest,
@@ -97,6 +98,8 @@ export const api = {
   // Postulaciones (hito 3)
   listApplications: (vacancyId: string) =>
     request<ApplicationSummary[]>(`/vacancies/${vacancyId}/applications`),
+  getRanking: (vacancyId: string) =>
+    request<RankingResponse>(`/vacancies/${vacancyId}/applications/ranking`),
   decideApplication: (vacancyId: string, id: string, data: DecideApplicationRequest) =>
     request<void>(`/vacancies/${vacancyId}/applications/${id}`, {
       method: 'PATCH',

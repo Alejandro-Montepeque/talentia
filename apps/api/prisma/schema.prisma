@@ -38,6 +38,19 @@ enum ApplicationStatus {
   REJECTED
 }
 
+/// Resultado de un criterio frente a la rúbrica, tal como lo devuelve talentia-ai.
+enum CriterionMet {
+  CUMPLE
+  PARCIAL
+  NO
+}
+
+/// Capa que detectó un posible duplicado: reglas (Capa 1, MVP) o IA (Capa 2, fase 2).
+enum DuplicateLayer {
+  RULES
+  AI
+}
+
 /// Catálogo global de planes (sin tenant). El MVP usa 1 plan.
 model Plan {
   id            String    @id @default(cuid())
@@ -59,12 +72,14 @@ model Company {
   name         String
   planId       String
   plan         Plan          @relation(fields: [planId], references: [id])
-  users        User[]
-  processes    Process[]
-  vacancies    Vacancy[]
-  applications Application[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  users          User[]
+  processes      Process[]
+  vacancies      Vacancy[]
+  applications   Application[]
+  scores         Score[]
+  duplicateFlags DuplicateFlag[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@map("companies")
 }
@@ -179,10 +194,69 @@ model Application {
   cvFileName        String
   cvStoragePath     String
   status            ApplicationStatus @default(NEW)
+  score             Score?
+  duplicateFlags    DuplicateFlag[]
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
   @@index([vacancyId])
   @@index([companyId])
   @@map("applications")
+}
+
+/// Score de una postulación, calculado por talentia-ai y persistido por el backend (la IA NO
+/// escribe en esta base — solo devuelve JSON). 1:1 con Application. `value` 0–100; `justification`
+/// explica el número; el desglose por criterio vive en ScoreBreakdown. La decisión es del head hunter.
+model Score {
+  id            String           @id @default(cuid())
+  companyId     String
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  applicationId String           @unique
+  application   Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  value         Int
+  modelUsed     String
+  justification String
+  breakdown     ScoreBreakdown[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([companyId])
+  @@map("scores")
+}
+
+/// Desglose del score por criterio de la rúbrica, con evidencia. Lo produce la IA; `position`
+/// conserva el orden de la rúbrica para mostrarlo tal cual en el ranking.
+model ScoreBreakdown {
+  id        String       @id @default(cuid())
+  scoreId   String
+  score     Score        @relation(fields: [scoreId], references: [id], onDelete: Cascade)
+  criterion String
+  kind      RubricKind
+  met       CriterionMet
+  evidence  String?
+  position  Int
+  createdAt DateTime     @default(now())
+
+  @@index([scoreId])
+  @@map("score_breakdown")
+}
+
+/// Marca de posible duplicado dentro del tenant (Capa 1 por reglas en el MVP). Es una
+/// recomendación: el head hunter decide con el comparador (hito 6). `matchedApplicationId` apunta
+/// a otra postulación del mismo tenant (puntero suave, no FK: la IA lo devuelve como id).
+model DuplicateFlag {
+  id                   String         @id @default(cuid())
+  companyId            String
+  company              Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  applicationId        String
+  application          Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  matchedApplicationId String
+  confidence           Float
+  evidence             String
+  layer                DuplicateLayer @default(RULES)
+  createdAt            DateTime       @default(now())
+
+  @@index([companyId])
+  @@index([applicationId])
+  @@map("duplicate_flags")
 }

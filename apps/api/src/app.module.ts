@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AppConfigModule } from './shared/config/config.module';
 import { PrismaModule } from './shared/database/prisma.module';
 import { JwtAuthGuard } from './shared/auth-guards/jwt-auth.guard';
@@ -10,11 +11,13 @@ import { UsersModule } from './modules/users/users.module';
 import { ProcessesModule } from './modules/processes/processes.module';
 import { VacanciesModule } from './modules/vacancies/vacancies.module';
 import { ApplicationsModule } from './modules/applications/applications.module';
+import { ScoringModule } from './modules/scoring/scoring.module';
 import { HealthController } from './health.controller';
 
 @Module({
   imports: [
     AppConfigModule,
+    EventEmitterModule.forRoot(),
     PrismaModule,
     AuthModule,
     CompaniesModule,
@@ -22,6 +25,7 @@ import { HealthController } from './health.controller';
     ProcessesModule,
     VacanciesModule,
     ApplicationsModule,
+    ScoringModule,
   ],
   controllers: [HealthController],
   providers: [

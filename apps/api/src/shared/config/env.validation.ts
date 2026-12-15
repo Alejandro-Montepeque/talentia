@@ -9,6 +9,10 @@ export const envSchema = z.object({
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
   /** Carpeta donde el storage local guarda los CVs en desarrollo (ver ADR 0006). */
   CV_STORAGE_DIR: z.string().default('./storage/cv'),
+  /** URL del servicio de IA `talentia-ai` (contrato por OpenAPI, regla #7). */
+  TALENTIA_AI_URL: z.string().url().default('http://127.0.0.1:8000'),
+  /** Modelo que se le pide a la IA para puntuar en el MVP (model routing lo decide el backend). */
+  AI_SCORING_MODEL: z.string().default('hydrogen'),
 });
 
 export type Env = z.infer<typeof envSchema>;

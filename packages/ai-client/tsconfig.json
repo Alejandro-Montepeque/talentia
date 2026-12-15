@@ -3,7 +3,10 @@
   "compilerOptions": {
     "module": "commonjs",
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": "./src",
+    // `fetch`, `Response`, `AbortController` y los timers (el cliente usa `fetch` nativo de
+    // Node 18+). La lib DOM aporta esos tipos globales sin necesitar `@types/node`.
+    "lib": ["ES2022", "DOM"]
   },
   "include": ["src"]
 }

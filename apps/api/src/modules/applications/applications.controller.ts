@@ -14,6 +14,12 @@ export class ApplicationsController {
     return this.applications.listForVacancy(tenantId, vacancyId);
   }
 
+  /** Ranking por score explicable (hito 5). La IA ordena; el head hunter decide. */
+  @Get('ranking')
+  ranking(@CurrentTenant() tenantId: string, @Param('vacancyId') vacancyId: string) {
+    return this.applications.getRanking(tenantId, vacancyId);
+  }
+
   /** Aprobar o descartar: la decisión es del head hunter, nunca automática. */
   @Patch(':id')
   @HttpCode(204)

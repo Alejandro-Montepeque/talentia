@@ -1,8 +1,8 @@
 /**
- * PLACEHOLDER — cliente tipado del servicio de IA `talentia-ai`.
+ * Cliente tipado del servicio de IA `talentia-ai`.
  *
- * Este paquete se GENERARÁ automáticamente a partir del `openapi.json` que publica
- * `talentia-ai` (ver docs/contexto.md §8.4 y el hito 3 del MVP). Hasta entonces no se
- * usa en el backend. No escribir aquí tipos a mano: se sobrescriben al generar.
+ * El contrato (tipos) se genera del `openapi.json` que publica `talentia-ai` — ver
+ * `openapi.json` en este paquete y el script `gen` (regla #7: integración por OpenAPI).
  */
-export const AI_CLIENT_PLACEHOLDER = true as const;
+export * from './client';
+export type { components, paths, operations } from './schema';

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -26,5 +26,9 @@ export class LocalCvStorage implements CvStorage {
     await writeFile(absolute, file.buffer);
     // La ruta persistida es relativa al tenant: no filtra el layout absoluto del servidor.
     return { path: join(tenantId, key), fileName: file.originalname };
+  }
+
+  async read(path: string): Promise<Buffer> {
+    return readFile(join(this.baseDir, path));
   }
 }

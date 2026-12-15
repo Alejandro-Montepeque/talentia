@@ -337,3 +337,43 @@ export const decideApplicationSchema = z.object({
   status: z.enum([ApplicationStatus.APPROVED, ApplicationStatus.REJECTED]),
 });
 export type DecideApplicationRequest = z.infer<typeof decideApplicationSchema>;
+
+/** Resultado de un criterio frente a la rúbrica, tal como lo devuelve la IA. */
+export const CriterionMet = {
+  CUMPLE: 'CUMPLE',
+  PARCIAL: 'PARCIAL',
+  NO: 'NO',
+} as const;
+export type CriterionMet = (typeof CriterionMet)[keyof typeof CriterionMet];
+
+/** Un criterio del desglose del score, con su peso y evidencia (así se muestra en el ranking). */
+export interface RankingBreakdownItem {
+  criterion: string;
+  kind: RubricKind;
+  met: CriterionMet;
+  weight: number;
+  evidence: string | null;
+}
+
+/** Una postulación con su score de IA, para el ranking del head hunter. `score` null = aún sin puntuar. */
+export interface RankingCandidate {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  salaryExpectation: number | null;
+  cvFileName: string;
+  status: ApplicationStatus;
+  score: number | null;
+  justification: string | null;
+  breakdown: RankingBreakdownItem[];
+  duplicateCount: number;
+  createdAt: string;
+}
+
+/** Ranking de una plaza: candidatos ordenados por score. La IA ordena; la persona decide. */
+export interface RankingResponse {
+  vacancyId: string;
+  vacancyTitle: string;
+  candidates: RankingCandidate[];
+}

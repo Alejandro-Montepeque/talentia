@@ -35,8 +35,14 @@ services:
       API_PORT: "3001"
       # El navegador llama al API desde el origen del front.
       WEB_ORIGIN: "http://localhost:3000"
+      # talentia-ai corre en el HOST (repo aparte), no en esta red de compose; desde el
+      # contenedor se le alcanza por host.docker.internal, no por 127.0.0.1.
+      TALENTIA_AI_URL: "http://host.docker.internal:8000"
       # Windows: los watchers necesitan polling para ver cambios en el bind-mount.
       CHOKIDAR_USEPOLLING: "true"
+    # Resuelve host.docker.internal hacia el host (donde corre talentia-ai).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command: >
       sh -c "pnpm --filter @talentia/api exec prisma generate &&
              pnpm --filter @talentia/api exec prisma migrate deploy &&

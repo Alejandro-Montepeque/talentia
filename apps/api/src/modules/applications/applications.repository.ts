@@ -21,11 +21,27 @@ export class ApplicationsRepository {
     return this.prisma.application.create({ data });
   }
 
+  /** Una postulación por id (sin filtrar por tenant: uso interno del scoring, que ya trae el id). */
+  findById(id: string) {
+    return this.prisma.application.findUnique({ where: { id } });
+  }
+
   /** Postulaciones de una plaza, acotadas al tenant (doble barandal además del vacancyId). */
   findByVacancy(tenantId: string, vacancyId: string) {
     return this.prisma.application.findMany({
       where: { vacancyId, companyId: tenantId },
       orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  /** Postulaciones de una plaza CON su score (desglose) y conteo de duplicados, para el ranking. */
+  findRankingByVacancy(tenantId: string, vacancyId: string) {
+    return this.prisma.application.findMany({
+      where: { vacancyId, companyId: tenantId },
+      include: {
+        score: { include: { breakdown: { orderBy: { position: 'asc' } } } },
+        _count: { select: { duplicateFlags: true } },
+      },
     });
   }
 
