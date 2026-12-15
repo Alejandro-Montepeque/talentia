@@ -3,13 +3,16 @@
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
+import { registerCompanySchema } from '@talentia/shared';
 import { api, setToken } from '@/lib/api';
+import { validateForm, type FieldErrors } from '@/lib/validate';
 import { AuthHero } from '@/components/brand/auth-hero';
 import { Button } from '@/components/ui/button';
 
 export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({ companyName: '', adminName: '', email: '', password: '' });
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -20,9 +23,15 @@ export default function RegisterPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const parsed = validateForm(registerCompanySchema, form);
+    if (!parsed.ok) {
+      setFieldErrors(parsed.errors);
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
     try {
-      const res = await api.registerCompany(form);
+      const res = await api.registerCompany(parsed.data);
       setToken(res.accessToken);
       router.push('/dashboard');
     } catch (err) {
@@ -50,7 +59,7 @@ export default function RegisterPage() {
           <h2 className="text-[24px] font-bold tracking-tight text-ink">Registra tu empresa</h2>
           <p className="mt-1 text-sm text-ink-muted">Serás el primer usuario Admin RH.</p>
 
-          <form onSubmit={onSubmit} className="mt-7 space-y-4">
+          <form onSubmit={onSubmit} className="mt-7 space-y-4" noValidate>
             <div>
               <label htmlFor="companyName" className="lbl">
                 Empresa
@@ -61,8 +70,10 @@ export default function RegisterPage() {
                 value={form.companyName}
                 onChange={(e) => set('companyName', e.target.value)}
                 placeholder="Acme S.A."
-                required
               />
+              {fieldErrors.companyName && (
+                <p className="mt-1 text-xs text-danger-deep">{fieldErrors.companyName}</p>
+              )}
             </div>
             <div>
               <label htmlFor="adminName" className="lbl">
@@ -74,8 +85,10 @@ export default function RegisterPage() {
                 value={form.adminName}
                 onChange={(e) => set('adminName', e.target.value)}
                 placeholder="Nombre y apellido"
-                required
               />
+              {fieldErrors.adminName && (
+                <p className="mt-1 text-xs text-danger-deep">{fieldErrors.adminName}</p>
+              )}
             </div>
             <div>
               <label htmlFor="email" className="lbl">
@@ -88,8 +101,10 @@ export default function RegisterPage() {
                 value={form.email}
                 onChange={(e) => set('email', e.target.value)}
                 placeholder="tu@empresa.com"
-                required
               />
+              {fieldErrors.email && (
+                <p className="mt-1 text-xs text-danger-deep">{fieldErrors.email}</p>
+              )}
             </div>
             <div>
               <label htmlFor="password" className="lbl">
@@ -102,9 +117,10 @@ export default function RegisterPage() {
                 value={form.password}
                 onChange={(e) => set('password', e.target.value)}
                 placeholder="••••••••"
-                minLength={8}
-                required
               />
+              {fieldErrors.password && (
+                <p className="mt-1 text-xs text-danger-deep">{fieldErrors.password}</p>
+              )}
             </div>
             {error && (
               <p className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger-deep">{error}</p>

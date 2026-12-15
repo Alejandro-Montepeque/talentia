@@ -1,11 +1,16 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { AuthResponse } from '@talentia/shared';
+import {
+  AuthResponse,
+  loginSchema,
+  registerCompanySchema,
+  type LoginRequest,
+  type RegisterCompanyRequest,
+} from '@talentia/shared';
 import { Public } from '../../shared/auth-guards/public.decorator';
 import { CurrentUser } from '../../shared/tenant/current-user.decorator';
 import { RequestUser } from '../../shared/tenant/tenant.types';
+import { ZodValidationPipe } from '../../shared/validation/zod-validation.pipe';
 import { AuthService } from './auth.service';
-import { RegisterCompanyDto } from './dto/register-company.dto';
-import { LoginDto } from './dto/login.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -13,14 +18,16 @@ export class AuthController {
 
   @Public()
   @Post('register-company')
-  register(@Body() dto: RegisterCompanyDto): Promise<AuthResponse> {
+  register(
+    @Body(new ZodValidationPipe(registerCompanySchema)) dto: RegisterCompanyRequest,
+  ): Promise<AuthResponse> {
     return this.auth.registerCompany(dto);
   }
 
   @Public()
   @HttpCode(200)
   @Post('login')
-  login(@Body() dto: LoginDto): Promise<AuthResponse> {
+  login(@Body(new ZodValidationPipe(loginSchema)) dto: LoginRequest): Promise<AuthResponse> {
     return this.auth.login(dto);
   }
 

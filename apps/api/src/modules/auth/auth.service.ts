@@ -6,10 +6,14 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { AuthResponse, JwtPayload, Role } from '@talentia/shared';
+import {
+  AuthResponse,
+  JwtPayload,
+  LoginRequest,
+  RegisterCompanyRequest,
+  Role,
+} from '@talentia/shared';
 import { AuthRepository } from './auth.repository';
-import { RegisterCompanyDto } from './dto/register-company.dto';
-import { LoginDto } from './dto/login.dto';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -20,7 +24,7 @@ export class AuthService {
     private readonly jwt: JwtService,
   ) {}
 
-  async registerCompany(dto: RegisterCompanyDto): Promise<AuthResponse> {
+  async registerCompany(dto: RegisterCompanyRequest): Promise<AuthResponse> {
     const existing = await this.repo.findUserByEmail(dto.email);
     if (existing) {
       throw new ConflictException('Ese correo ya está registrado');
@@ -46,7 +50,7 @@ export class AuthService {
     });
   }
 
-  async login(dto: LoginDto): Promise<AuthResponse> {
+  async login(dto: LoginRequest): Promise<AuthResponse> {
     const user = await this.repo.findUserByEmail(dto.email);
     if (!user || !user.isActive) {
       throw new UnauthorizedException('Credenciales inválidas');
