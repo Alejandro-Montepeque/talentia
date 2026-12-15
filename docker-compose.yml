@@ -17,5 +17,68 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api-dev
+    container_name: talentia-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Dentro de la red de compose la DB es el host `db`, no localhost.
+      DATABASE_URL: "postgresql://talentia:talentia@db:5432/talentia?schema=public"
+      JWT_SECRET: "dev-secret-no-usar-en-produccion"
+      JWT_EXPIRES_IN: "7d"
+      API_PORT: "3001"
+      # El navegador llama al API desde el origen del front.
+      WEB_ORIGIN: "http://localhost:3000"
+      # Windows: los watchers necesitan polling para ver cambios en el bind-mount.
+      CHOKIDAR_USEPOLLING: "true"
+    command: >
+      sh -c "pnpm --filter @talentia/api exec prisma generate &&
+             pnpm --filter @talentia/api exec prisma migrate deploy &&
+             pnpm --filter @talentia/api exec prisma db seed &&
+             pnpm --filter @talentia/api dev"
+    ports:
+      - "3001:3001"
+    volumes:
+      - .:/app
+      # Sombrear lo instalado/compilado en la imagen (no pisar con el host):
+      - /app/node_modules
+      - /app/apps/api/node_modules
+      - /app/packages/shared/node_modules
+      - /app/packages/config/node_modules
+      - /app/packages/ai-client/node_modules
+      - /app/packages/shared/dist
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web-dev
+    container_name: talentia-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      # NEXT_PUBLIC_* se usa en el navegador → debe apuntar al puerto publicado en el host.
+      NEXT_PUBLIC_API_URL: "http://localhost:3001"
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/apps/web/node_modules
+      - /app/packages/shared/node_modules
+      - /app/packages/config/node_modules
+      - /app/packages/ai-client/node_modules
+      - /app/packages/shared/dist
+      - /app/apps/web/.next
+
 volumes:
   talentia-db-data:

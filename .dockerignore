@@ -1,0 +1,17 @@
+# No mandar al contexto de build nada pesado o específico del host.
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+.git
+.github
+**/*.log
+.env
+.env.*
+!.env.example
+**/.DS_Store
+Thumbs.db
+.idea
+.vscode
