@@ -1,4 +1,14 @@
-import type { AuthResponse, LoginRequest, RegisterCompanyRequest, Role } from '@talentia/shared';
+import type {
+  AuthResponse,
+  CreateProcessRequest,
+  LoginRequest,
+  ProcessResponse,
+  ProcessSummary,
+  ProposeStagesResponse,
+  RegisterCompanyRequest,
+  Role,
+  UpdateProcessRequest,
+} from '@talentia/shared';
 
 /** Claims del JWT que devuelve GET /auth/me (no es un AuthUser completo). */
 export interface SessionClaims {
@@ -39,6 +49,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message;
     throw new Error(msg ?? `Error ${res.status}`);
   }
+  // 204 (p. ej. DELETE) no trae cuerpo.
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -51,4 +63,18 @@ export const api = {
   login: (data: LoginRequest) =>
     request<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   me: () => request<SessionClaims>('/auth/me'),
+
+  // Procesos (hito 2)
+  listProcesses: () => request<ProcessSummary[]>('/processes'),
+  getProcess: (id: string) => request<ProcessResponse>(`/processes/${id}`),
+  createProcess: (data: CreateProcessRequest) =>
+    request<ProcessResponse>('/processes', { method: 'POST', body: JSON.stringify(data) }),
+  updateProcess: (id: string, data: UpdateProcessRequest) =>
+    request<ProcessResponse>(`/processes/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteProcess: (id: string) => request<void>(`/processes/${id}`, { method: 'DELETE' }),
+  proposeStages: (description: string) =>
+    request<ProposeStagesResponse>('/processes/propose-stages', {
+      method: 'POST',
+      body: JSON.stringify({ description }),
+    }),
 };
