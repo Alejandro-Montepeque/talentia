@@ -4,10 +4,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
 import { api, setToken } from '@/lib/api';
+import { AuthHero } from '@/components/brand/auth-hero';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,47 +30,59 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Iniciar sesión</CardTitle>
-          <CardDescription>Accede a tu panel de Talentia.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Correo</Label>
-              <Input
+    <main className="grid min-h-screen bg-canvas lg:grid-cols-2">
+      <AuthHero />
+
+      <div className="flex items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-sm animate-fade-in">
+          <h2 className="text-[24px] font-bold tracking-tight text-ink">Iniciar sesión</h2>
+          <p className="mt-1 text-sm text-ink-muted">Accede al panel de tu empresa.</p>
+
+          <form onSubmit={onSubmit} className="mt-7 space-y-4">
+            <div>
+              <label htmlFor="email" className="lbl">
+                Correo
+              </label>
+              <input
                 id="email"
                 type="email"
+                className="fld"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="tu@empresa.com"
                 required
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Contraseña</Label>
-              <Input
+            <div>
+              <label htmlFor="password" className="lbl">
+                Contraseña
+              </label>
+              <input
                 id="password"
                 type="password"
+                className="fld"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
                 required
               />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading}>
+            {error && (
+              <p className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger-deep">{error}</p>
+            )}
+            <Button type="submit" size="lg" className="w-full" disabled={loading}>
               {loading ? 'Entrando…' : 'Entrar'}
             </Button>
           </form>
-          <p className="mt-4 text-center text-sm text-muted-foreground">
+
+          <p className="mt-6 text-center text-sm text-ink-muted">
             ¿No tienes cuenta?{' '}
-            <Link href="/register" className="underline">
+            <Link href="/register" className="font-medium text-brand hover:underline">
               Registra tu empresa
             </Link>
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </main>
   );
 }
