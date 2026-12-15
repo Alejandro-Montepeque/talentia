@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api, clearToken, getToken, type SessionClaims } from '@/lib/api';
-import { Button } from '@/components/ui/button';
+import { Sidebar } from '@/components/brand/sidebar';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -33,26 +33,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   if (!ready) {
-    return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Cargando…</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center text-ink-muted">Cargando…</div>
+    );
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="flex items-center justify-between border-b px-6 py-3">
-        <div className="flex items-center gap-6">
-          <span className="font-semibold">Talentia</span>
-          <nav className="text-sm text-muted-foreground">Panel</nav>
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-muted-foreground">
-            {session?.email} · {session?.role}
-          </span>
-          <Button variant="outline" size="sm" onClick={logout}>
-            Salir
-          </Button>
-        </div>
-      </header>
-      <main className="p-6">{children}</main>
+    <div className="flex min-h-screen bg-canvas">
+      <Sidebar email={session?.email} role={session?.role} onLogout={logout} />
+      <main className="min-w-0 flex-1">
+        <div className="mx-auto max-w-6xl animate-fade-in px-6 py-8 lg:px-10">{children}</div>
+      </main>
     </div>
   );
 }
