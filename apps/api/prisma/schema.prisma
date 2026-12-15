@@ -34,15 +34,50 @@ model Plan {
 
 /// La empresa ES el tenant. Todo dato de negocio cuelga de aquí por companyId.
 model Company {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   name      String
   planId    String
-  plan      Plan     @relation(fields: [planId], references: [id])
+  plan      Plan      @relation(fields: [planId], references: [id])
   users     User[]
+  processes Process[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@map("companies")
+}
+
+/// Proceso de selección por tipo de puesto (p. ej. "Desarrollo"): flujo + etapas, SIN rúbrica
+/// (la rúbrica vive en la plaza — ver ADR 0003). Solo DEFINICIÓN en el MVP, no ejecución.
+/// La IA propone las etapas desde `description`; el Admin RH las edita y aprueba (ADR 0004).
+model Process {
+  id          String         @id @default(cuid())
+  companyId   String
+  company     Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name        String
+  category    String
+  description String
+  stages      ProcessStage[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([companyId])
+  @@map("processes")
+}
+
+/// Etapa del flujo de un proceso, con orden explícito (`position`, base 0). Solo definición:
+/// la ejecución del pipeline (candidatos avanzando por etapas) queda para fase 2.
+model ProcessStage {
+  id        String   @id @default(cuid())
+  processId String
+  process   Process  @relation(fields: [processId], references: [id], onDelete: Cascade)
+  position  Int
+  name      String
+  note      String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@map("companies")
+  @@index([processId])
+  @@map("process_stages")
 }
 
 model User {

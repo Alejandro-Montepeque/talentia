@@ -478,7 +478,7 @@ Cada fase **justifica subir de plan**: las funciones son la escalera de precios.
 7. **Alertas:** CVs sin revisar / posibles duplicados.
 8. **Facturación:** 1 plan con Stripe.
 
-> **En construcción:** hito 4 (`talentia-ai`) iniciado el 2026-12-11. Hito 1 (base multi-tenant + auth + roles) hecho el 2026-12-14. Las pantallas del MVP ya están **maquetadas en `apps/web`** (diseño estático con datos de ejemplo en `lib/mock.ts`, el 2026-12-15); se conectan a datos reales en cada hito.
+> **En construcción:** hito 4 (`talentia-ai`) iniciado el 2026-12-11. Hito 1 (base multi-tenant + auth + roles) hecho el 2026-12-14. Hito 2 (procesos: definición de flujo por tipo de puesto — tablas `processes`/`process_stages`, módulo `processes` con CRUD y propuesta de etapas) hecho en el backend el 2026-12-15 (la propuesta de etapas usa una heurística local tras un puerto `StageProposer`, ver [ADR 0004](adr/0004-proposer-de-etapas.md); falta conectar las pantallas). Las pantallas del MVP ya están **maquetadas en `apps/web`** (diseño estático con datos de ejemplo en `lib/mock.ts`, el 2026-12-15); se conectan a datos reales en cada hito.
 
 ### Diferenciadores clave para vender
 - **Score transparente y explicable** (menor riesgo legal, permiso de confiar en la IA).

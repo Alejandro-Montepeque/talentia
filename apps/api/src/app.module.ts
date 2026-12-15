@@ -7,10 +7,11 @@ import { RolesGuard } from './shared/auth-guards/roles.guard';
 import { AuthModule } from './modules/auth/auth.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { UsersModule } from './modules/users/users.module';
+import { ProcessesModule } from './modules/processes/processes.module';
 import { HealthController } from './health.controller';
 
 @Module({
-  imports: [AppConfigModule, PrismaModule, AuthModule, CompaniesModule, UsersModule],
+  imports: [AppConfigModule, PrismaModule, AuthModule, CompaniesModule, UsersModule, ProcessesModule],
   controllers: [HealthController],
   providers: [
     // Orden importa: autentica (JWT) y luego autoriza (roles). Ambos globales.
