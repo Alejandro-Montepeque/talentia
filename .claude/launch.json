@@ -6,12 +6,6 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@talentia/web", "dev"],
       "port": 3000
-    },
-    {
-      "name": "api",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@talentia/api", "dev"],
-      "port": 3001
     }
   ]
 }
