@@ -2,7 +2,7 @@
 
 > Contexto completo y **concretado** de la idea, para retomarla, compartirla o alimentarla a otra herramienta.
 > Moneda de referencia: **USD** (El Salvador está dolarizado).
-> Última actualización: 2026-12-14
+> Última actualización: 2026-12-15
 
 ---
 
@@ -478,7 +478,7 @@ Cada fase **justifica subir de plan**: las funciones son la escalera de precios.
 7. **Alertas:** CVs sin revisar / posibles duplicados.
 8. **Facturación:** 1 plan con Stripe.
 
-> **En construcción:** hito 4 (`talentia-ai`) iniciado el 2026-12-11. Hito 1 (base multi-tenant + auth + roles) hecho el 2026-12-14. Hito 2 (procesos: definición de flujo por tipo de puesto — tablas `processes`/`process_stages`, módulo `processes` con CRUD y propuesta de etapas) hecho en el backend el 2026-12-15 (la propuesta de etapas usa una heurística local tras un puerto `StageProposer`, ver [ADR 0004](adr/0004-proposer-de-etapas.md); falta conectar las pantallas). Las pantallas del MVP ya están **maquetadas en `apps/web`** (diseño estático con datos de ejemplo en `lib/mock.ts`, el 2026-12-15); se conectan a datos reales en cada hito.
+> **En construcción:** hito 4 (`talentia-ai`) iniciado el 2026-12-11. Hito 1 (base multi-tenant + auth + roles) hecho el 2026-12-14. Hito 2 (procesos: definición de flujo por tipo de puesto — tablas `processes`/`process_stages`, módulo `processes` con CRUD y propuesta de etapas) hecho el 2026-12-15 (la propuesta de etapas usa una heurística local tras un puerto `StageProposer`, ver [ADR 0004](adr/0004-proposer-de-etapas.md)); sus pantallas ya están conectadas a la API. Hito 3 (plazas dentro de un proceso + rúbrica en la plaza + link público de postulación + storage) hecho el 2026-12-15: tablas `vacancies`/`rubric_criteria`/`applications`, módulos `vacancies` y `applications` (incluye la superficie pública para recibir CVs sin cuenta y aprobar/descartar con decisión humana), y el storage del CV tras un puerto `CvStorage` (disco local en dev, GCS en prod — ver [ADR 0006](adr/0006-storage-del-cv.md)); las pantallas de plazas (lista y crear/editar) y la página pública de postulación ya están conectadas a la API. Las pantallas del MVP se maquetaron en `apps/web` el 2026-12-15 (datos de ejemplo en `lib/mock.ts`); quedan en mock las que dependen de la IA (ranking/candidatos y comparador de duplicados), que se conectan en sus hitos.
 
 ### Diferenciadores clave para vender
 - **Score transparente y explicable** (menor riesgo legal, permiso de confiar en la IA).
@@ -497,4 +497,4 @@ Cada fase **justifica subir de plan**: las funciones son la escalera de precios.
 - [ ] Revisar con legal cumplimiento y privacidad (multi-tenant + datos personales).
 - [ ] Diseñar el modelo de datos (empresas/tenants, usuarios/roles, vacantes, aplicaciones, scores, **plantillas de flujo**). — DBML inicial listo (dbdiagram.io).
 - [ ] Conseguir 1–2 clientes piloto (precio bajo/gratis) para validar y usar como caso de éxito.
-- [~] Construir el MVP (Fase 1). — **iniciado 2026-12-11** por el servicio de IA (`talentia-ai`, hito 3).
+- [~] Construir el MVP (Fase 1). — **iniciado 2026-12-11** por el servicio de IA (`talentia-ai`, hito 4). Hitos 1, 2 y 3 hechos (ver §12.1).
