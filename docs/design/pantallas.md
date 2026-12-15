@@ -32,6 +32,29 @@ Head hunter:  Candidatos/Ranking (score explicable) → aprobar/descartar
              Comparador de duplicados cuando la IA marca uno
 ```
 
+## Estado: maquetado en `apps/web`
+
+Las 9 pantallas ya están implementadas como **diseño estático** (datos de ejemplo en
+`apps/web/lib/mock.ts`), listas para conectarse a datos reales en cada hito. Rutas:
+
+| Pantalla | Ruta en `apps/web` |
+| --- | --- |
+| Intro (redirige a login a los pocos segundos) | `/` |
+| Iniciar sesión | `/login` |
+| Registro de empresa | `/register` |
+| Plazas | `/dashboard/plazas` |
+| Procesos | `/dashboard/procesos` |
+| Definir proceso | `/dashboard/procesos/definir` |
+| Crear plaza + rúbrica | `/dashboard/plazas/crear` |
+| Candidatos · Ranking/detalle | `/dashboard/candidatos` |
+| Comparador de duplicados | `/dashboard/duplicados` |
+| Equipo | `/dashboard/equipo` |
+| Página pública · Postulación | `/postular` |
+
+El sistema de diseño vive en `tailwind.config.ts` + `app/globals.css`; los componentes de firma
+en `components/brand/` (sidebar, chip-ia, nota-ia, score-ring, criterio-barra, etapa-fila,
+barra-decision, pill, avatar, panel, auth-hero).
+
 ## Notas para maquetar
 
 - Reutilizar el **shell interno** (sidebar + contenido) para las pantallas 1–6; el ítem activo del
