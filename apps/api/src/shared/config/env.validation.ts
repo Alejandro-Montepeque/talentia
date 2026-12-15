@@ -7,6 +7,8 @@ export const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('7d'),
   API_PORT: z.coerce.number().default(3001),
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
+  /** Carpeta donde el storage local guarda los CVs en desarrollo (ver ADR 0006). */
+  CV_STORAGE_DIR: z.string().default('./storage/cv'),
 });
 
 export type Env = z.infer<typeof envSchema>;

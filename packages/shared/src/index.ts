@@ -149,3 +149,191 @@ export type ProposeStagesRequest = z.infer<typeof proposeStagesSchema>;
 export interface ProposeStagesResponse {
   stages: ProcessStageInput[];
 }
+
+/* ── Plazas y rúbrica (hito 3) ─────────────────────────────────────────────
+ * La plaza cuelga de un proceso (ADR 0003) y define su propia rúbrica. El link público
+ * (publicSlug) expone la plaza a los candidatos sin cuenta. El scoring (hito 4) es aparte.
+ */
+
+/** Estado de la plaza. Solo OPEN acepta postulaciones y es visible por el link público. */
+export const VacancyStatus = {
+  DRAFT: 'DRAFT',
+  OPEN: 'OPEN',
+  PAUSED: 'PAUSED',
+  CLOSED: 'CLOSED',
+} as const;
+export type VacancyStatus = (typeof VacancyStatus)[keyof typeof VacancyStatus];
+export const vacancyStatusSchema = z.enum([
+  VacancyStatus.DRAFT,
+  VacancyStatus.OPEN,
+  VacancyStatus.PAUSED,
+  VacancyStatus.CLOSED,
+]);
+
+/** Tipo de criterio: obligatorio (descarta si no cumple) o deseable (suma). */
+export const RubricKind = {
+  REQUIRED: 'REQUIRED',
+  DESIRED: 'DESIRED',
+} as const;
+export type RubricKind = (typeof RubricKind)[keyof typeof RubricKind];
+export const rubricKindSchema = z.enum([RubricKind.REQUIRED, RubricKind.DESIRED]);
+
+/** Criterio de la rúbrica tal como entra en create/update de la plaza. */
+export const rubricCriterionSchema = z.object({
+  kind: rubricKindSchema,
+  label: z.string().trim().min(2, 'El criterio necesita una descripción').max(160),
+  weight: z.number().int().min(1, 'El peso mínimo es 1').max(100, 'El peso máximo es 100'),
+});
+export type RubricCriterionInput = z.infer<typeof rubricCriterionSchema>;
+
+/** Rango salarial opcional (USD / mes; El Salvador es dolarizado). */
+const salaryField = z.number().nonnegative('El salario no puede ser negativo').nullish();
+
+export const createVacancySchema = z
+  .object({
+    processId: z.string().min(1, 'La plaza debe pertenecer a un proceso'),
+    title: z.string().trim().min(2, 'El puesto necesita un título').max(160),
+    location: z.string().trim().max(120).nullish(),
+    employmentMode: z.string().trim().max(60).nullish(),
+    salaryMin: salaryField,
+    salaryMax: salaryField,
+    openings: z.number().int().min(1, 'Al menos una vacante').max(999),
+    description: z.string().trim().min(10, 'Describe la plaza (al menos unas palabras)').max(4000),
+    /** Al crear solo se permite dejarla en borrador o publicarla. */
+    status: z.enum([VacancyStatus.DRAFT, VacancyStatus.OPEN]),
+    criteria: z.array(rubricCriterionSchema).min(1, 'Agrega al menos un criterio a la rúbrica'),
+  })
+  .refine((v) => v.salaryMin == null || v.salaryMax == null || v.salaryMax >= v.salaryMin, {
+    message: 'El salario máximo no puede ser menor que el mínimo',
+    path: ['salaryMax'],
+  });
+export type CreateVacancyRequest = z.infer<typeof createVacancySchema>;
+
+/** Actualización: todo opcional. Si llega `criteria`, reemplaza la rúbrica completa. */
+export const updateVacancySchema = z
+  .object({
+    title: z.string().trim().min(2).max(160).optional(),
+    location: z.string().trim().max(120).nullish(),
+    employmentMode: z.string().trim().max(60).nullish(),
+    salaryMin: salaryField,
+    salaryMax: salaryField,
+    openings: z.number().int().min(1).max(999).optional(),
+    description: z.string().trim().min(10).max(4000).optional(),
+    status: vacancyStatusSchema.optional(),
+    criteria: z.array(rubricCriterionSchema).min(1, 'La rúbrica necesita al menos un criterio').optional(),
+  })
+  .refine((v) => v.salaryMin == null || v.salaryMax == null || v.salaryMax >= v.salaryMin, {
+    message: 'El salario máximo no puede ser menor que el mínimo',
+    path: ['salaryMax'],
+  });
+export type UpdateVacancyRequest = z.infer<typeof updateVacancySchema>;
+
+/** Criterio persistido, con orden explícito. */
+export interface RubricCriterionResponse {
+  id: string;
+  kind: RubricKind;
+  label: string;
+  weight: number;
+  position: number;
+}
+
+/** Plaza completa con su rúbrica (vista interna del head hunter). */
+export interface VacancyResponse {
+  id: string;
+  companyId: string;
+  processId: string;
+  processName: string;
+  title: string;
+  location: string | null;
+  employmentMode: string | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  openings: number;
+  description: string;
+  status: VacancyStatus;
+  publicSlug: string;
+  criteria: RubricCriterionResponse[];
+  applicationCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Fila del listado de plazas (sin la rúbrica completa). */
+export interface VacancySummary {
+  id: string;
+  processId: string;
+  processName: string;
+  title: string;
+  location: string | null;
+  employmentMode: string | null;
+  status: VacancyStatus;
+  publicSlug: string;
+  applicationCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Lo que ve el candidato en el link público (sin datos internos del tenant). */
+export interface PublicVacancyResponse {
+  companyName: string;
+  processName: string;
+  title: string;
+  location: string | null;
+  employmentMode: string | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  openings: number;
+  description: string;
+  publicSlug: string;
+}
+
+/* ── Postulaciones (hito 3) ────────────────────────────────────────────────
+ * Entran por el link público (sin cuenta). El CV (PDF) se sube aparte como multipart;
+ * aquí viajan solo los campos de texto del formulario.
+ */
+
+/** Convierte "" (campo vacío de un form multipart) en undefined antes de validar. */
+const emptyToUndefined = (v: unknown) => (v === '' || v == null ? undefined : v);
+
+export const createApplicationSchema = z.object({
+  fullName: z.string().trim().min(2, 'Ingresa tu nombre completo').max(160),
+  email: z.string().trim().email('Correo inválido'),
+  phone: z.preprocess(emptyToUndefined, z.string().trim().max(40).optional()),
+  salaryExpectation: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().nonnegative('La expectativa no puede ser negativa').optional(),
+  ),
+});
+export type CreateApplicationRequest = z.infer<typeof createApplicationSchema>;
+
+/** Confirmación que recibe el candidato tras postularse (sin datos del tenant). */
+export interface ApplicationReceiptResponse {
+  id: string;
+  status: ApplicationStatus;
+}
+
+/** Postulación tal como la ve el head hunter en el listado de la plaza. */
+export interface ApplicationSummary {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  salaryExpectation: number | null;
+  cvFileName: string;
+  status: ApplicationStatus;
+  createdAt: string;
+}
+
+/** Estado de una postulación. La decisión siempre la toma el head hunter. */
+export const ApplicationStatus = {
+  NEW: 'NEW',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+export type ApplicationStatus = (typeof ApplicationStatus)[keyof typeof ApplicationStatus];
+
+/** Decisión del head hunter sobre una postulación: aprobar o descartar (nunca la toma la IA). */
+export const decideApplicationSchema = z.object({
+  status: z.enum([ApplicationStatus.APPROVED, ApplicationStatus.REJECTED]),
+});
+export type DecideApplicationRequest = z.infer<typeof decideApplicationSchema>;

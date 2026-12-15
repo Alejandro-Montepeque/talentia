@@ -34,3 +34,6 @@ Thumbs.db
 
 # coverage
 coverage/
+
+# CVs subidos por el link público (storage local de dev — ADR 0006)
+apps/api/storage/

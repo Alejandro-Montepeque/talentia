@@ -8,10 +8,21 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { UsersModule } from './modules/users/users.module';
 import { ProcessesModule } from './modules/processes/processes.module';
+import { VacanciesModule } from './modules/vacancies/vacancies.module';
+import { ApplicationsModule } from './modules/applications/applications.module';
 import { HealthController } from './health.controller';
 
 @Module({
-  imports: [AppConfigModule, PrismaModule, AuthModule, CompaniesModule, UsersModule, ProcessesModule],
+  imports: [
+    AppConfigModule,
+    PrismaModule,
+    AuthModule,
+    CompaniesModule,
+    UsersModule,
+    ProcessesModule,
+    VacanciesModule,
+    ApplicationsModule,
+  ],
   controllers: [HealthController],
   providers: [
     // Orden importa: autentica (JWT) y luego autoriza (roles). Ambos globales.

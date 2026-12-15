@@ -17,6 +17,27 @@ enum Role {
   HEAD_HUNTER
 }
 
+/// Estado de una plaza. Solo `OPEN` acepta postulaciones y es visible por el link público.
+enum VacancyStatus {
+  DRAFT
+  OPEN
+  PAUSED
+  CLOSED
+}
+
+/// Tipo de criterio de la rúbrica: obligatorio (descarta si no cumple) o deseable (suma).
+enum RubricKind {
+  REQUIRED
+  DESIRED
+}
+
+/// Estado de una postulación. La decisión (APPROVED/REJECTED) siempre la toma el head hunter.
+enum ApplicationStatus {
+  NEW
+  APPROVED
+  REJECTED
+}
+
 /// Catálogo global de planes (sin tenant). El MVP usa 1 plan.
 model Plan {
   id            String    @id @default(cuid())
@@ -35,13 +56,15 @@ model Plan {
 /// La empresa ES el tenant. Todo dato de negocio cuelga de aquí por companyId.
 model Company {
   id        String    @id @default(cuid())
-  name      String
-  planId    String
-  plan      Plan      @relation(fields: [planId], references: [id])
-  users     User[]
-  processes Process[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  name         String
+  planId       String
+  plan         Plan          @relation(fields: [planId], references: [id])
+  users        User[]
+  processes    Process[]
+  vacancies    Vacancy[]
+  applications Application[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   @@map("companies")
 }
@@ -57,6 +80,7 @@ model Process {
   category    String
   description String
   stages      ProcessStage[]
+  vacancies   Vacancy[]
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
@@ -94,4 +118,71 @@ model User {
 
   @@index([companyId])
   @@map("users")
+}
+
+/// Plaza (vacante) de un puesto concreto. SIEMPRE cuelga de un proceso (ADR 0003: sin proceso
+/// no hay plaza) y hereda su flujo de etapas. La rúbrica vive aquí, no en el proceso.
+/// `publicSlug` es la llave del link público de postulación (único global).
+model Vacancy {
+  id             String            @id @default(cuid())
+  companyId      String
+  company        Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  processId      String
+  process        Process           @relation(fields: [processId], references: [id])
+  title          String
+  location       String?
+  employmentMode String?
+  salaryMin      Decimal?          @db.Decimal(10, 2)
+  salaryMax      Decimal?          @db.Decimal(10, 2)
+  openings       Int               @default(1)
+  description    String
+  status         VacancyStatus     @default(DRAFT)
+  publicSlug     String            @unique
+  criteria       RubricCriterion[]
+  applications   Application[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([companyId])
+  @@index([processId])
+  @@map("vacancies")
+}
+
+/// Criterio de la rúbrica de una plaza, con peso y orden. La suma de pesos la valida el dominio.
+model RubricCriterion {
+  id        String     @id @default(cuid())
+  vacancyId String
+  vacancy   Vacancy    @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  kind      RubricKind
+  label     String
+  weight    Int
+  position  Int
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([vacancyId])
+  @@map("rubric_criteria")
+}
+
+/// Postulación recibida por el link público. `companyId` se hereda de la plaza (aislamiento por
+/// tenant). El PDF del CV vive en storage; aquí solo su ruta. El score lo agrega la IA (hito 4).
+model Application {
+  id                String            @id @default(cuid())
+  companyId         String
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vacancyId         String
+  vacancy           Vacancy           @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  fullName          String
+  email             String
+  phone             String?
+  salaryExpectation Decimal?          @db.Decimal(10, 2)
+  cvFileName        String
+  cvStoragePath     String
+  status            ApplicationStatus @default(NEW)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([vacancyId])
+  @@index([companyId])
+  @@map("applications")
 }

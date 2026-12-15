@@ -1,13 +1,20 @@
 import type {
+  ApplicationSummary,
   AuthResponse,
   CreateProcessRequest,
+  CreateVacancyRequest,
+  DecideApplicationRequest,
   LoginRequest,
   ProcessResponse,
   ProcessSummary,
   ProposeStagesResponse,
+  PublicVacancyResponse,
   RegisterCompanyRequest,
   Role,
   UpdateProcessRequest,
+  UpdateVacancyRequest,
+  VacancyResponse,
+  VacancySummary,
 } from '@talentia/shared';
 
 /** Claims del JWT que devuelve GET /auth/me (no es un AuthUser completo). */
@@ -77,4 +84,41 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ description }),
     }),
+
+  // Plazas (hito 3)
+  listVacancies: () => request<VacancySummary[]>('/vacancies'),
+  getVacancy: (id: string) => request<VacancyResponse>(`/vacancies/${id}`),
+  createVacancy: (data: CreateVacancyRequest) =>
+    request<VacancyResponse>('/vacancies', { method: 'POST', body: JSON.stringify(data) }),
+  updateVacancy: (id: string, data: UpdateVacancyRequest) =>
+    request<VacancyResponse>(`/vacancies/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteVacancy: (id: string) => request<void>(`/vacancies/${id}`, { method: 'DELETE' }),
+
+  // Postulaciones (hito 3)
+  listApplications: (vacancyId: string) =>
+    request<ApplicationSummary[]>(`/vacancies/${vacancyId}/applications`),
+  decideApplication: (vacancyId: string, id: string, data: DecideApplicationRequest) =>
+    request<void>(`/vacancies/${vacancyId}/applications/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  // Superficie pública (sin token): lo que ve y envía el candidato por el link.
+  publicGetVacancy: (slug: string) =>
+    request<PublicVacancyResponse>(`/public/vacancies/${slug}`),
+  publicApply: (slug: string, form: FormData) => publicApplyRequest(slug, form),
 };
+
+/** POST multipart (CV + campos) al endpoint público. No pasa por `request` (no es JSON). */
+async function publicApplyRequest(slug: string, form: FormData): Promise<{ id: string }> {
+  const res = await fetch(`${API_URL}/api/public/vacancies/${slug}/applications`, {
+    method: 'POST',
+    body: form, // el navegador pone el Content-Type con el boundary
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string | string[] };
+    const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message;
+    throw new Error(msg ?? `Error ${res.status}`);
+  }
+  return res.json() as Promise<{ id: string }>;
+}
