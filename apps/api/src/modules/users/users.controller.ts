@@ -10,6 +10,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
+  @Roles(Role.ADMIN_RH)
   @Get()
   list(@CurrentTenant() tenantId: string) {
     return this.users.list(tenantId);
