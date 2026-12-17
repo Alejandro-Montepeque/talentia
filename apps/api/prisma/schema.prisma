@@ -51,6 +51,13 @@ enum DuplicateLayer {
   AI
 }
 
+/// Decisión del head hunter sobre una marca de duplicado (la toma la persona, no la IA):
+/// CONFIRMED = sí es la misma persona · DISMISSED = son distintas (falsa alarma).
+enum DuplicateResolution {
+  CONFIRMED
+  DISMISSED
+}
+
 /// Catálogo global de planes (sin tenant). El MVP usa 1 plan.
 model Plan {
   id            String    @id @default(cuid())
@@ -243,19 +250,25 @@ model ScoreBreakdown {
 
 /// Marca de posible duplicado dentro del tenant (Capa 1 por reglas en el MVP). Es una
 /// recomendación: el head hunter decide con el comparador (hito 6). `matchedApplicationId` apunta
-/// a otra postulación del mismo tenant (puntero suave, no FK: la IA lo devuelve como id).
+/// a otra postulación del mismo tenant (puntero suave, no FK: la IA/regla lo devuelve como id).
+/// Dirección: la marca cuelga de la postulación MÁS NUEVA y apunta a la previa que se le parece.
+/// `resolution` null = pendiente; una vez resuelta, la persona ya decidió (ver ADR 0008).
 model DuplicateFlag {
-  id                   String         @id @default(cuid())
+  id                   String               @id @default(cuid())
   companyId            String
-  company              Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company              Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   applicationId        String
-  application          Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  application          Application          @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   matchedApplicationId String
   confidence           Float
   evidence             String
-  layer                DuplicateLayer @default(RULES)
-  createdAt            DateTime       @default(now())
+  layer                DuplicateLayer       @default(RULES)
+  resolution           DuplicateResolution?
+  resolvedAt           DateTime?
+  createdAt            DateTime             @default(now())
 
+  // Una sola marca por par (postulación, candidata) y capa: la detección es idempotente (re-analizable).
+  @@unique([applicationId, matchedApplicationId, layer])
   @@index([companyId])
   @@index([applicationId])
   @@map("duplicate_flags")

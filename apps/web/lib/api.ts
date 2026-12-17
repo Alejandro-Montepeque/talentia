@@ -4,6 +4,8 @@ import type {
   CreateProcessRequest,
   CreateVacancyRequest,
   DecideApplicationRequest,
+  DuplicateComparisonResponse,
+  DuplicatesResponse,
   LoginRequest,
   ProcessResponse,
   ProcessSummary,
@@ -11,6 +13,7 @@ import type {
   PublicVacancyResponse,
   RankingResponse,
   RegisterCompanyRequest,
+  ResolveDuplicateRequest,
   Role,
   UpdateProcessRequest,
   UpdateVacancyRequest,
@@ -103,6 +106,21 @@ export const api = {
   decideApplication: (vacancyId: string, id: string, data: DecideApplicationRequest) =>
     request<void>(`/vacancies/${vacancyId}/applications/${id}`, {
       method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  reanalyzeApplication: (vacancyId: string, id: string) =>
+    request<void>(`/vacancies/${vacancyId}/applications/${id}/reanalyze`, { method: 'POST' }),
+
+  // Duplicados — Capa 1 (reglas) + comparador (hito 6)
+  listDuplicates: (vacancyId: string) =>
+    request<DuplicatesResponse>(`/vacancies/${vacancyId}/duplicates`),
+  compareDuplicates: (vacancyId: string, left: string, right: string) =>
+    request<DuplicateComparisonResponse>(
+      `/vacancies/${vacancyId}/duplicates/compare?left=${encodeURIComponent(left)}&right=${encodeURIComponent(right)}`,
+    ),
+  resolveDuplicate: (vacancyId: string, flagId: string, data: ResolveDuplicateRequest) =>
+    request<void>(`/vacancies/${vacancyId}/duplicates/${flagId}/resolve`, {
+      method: 'POST',
       body: JSON.stringify(data),
     }),
 

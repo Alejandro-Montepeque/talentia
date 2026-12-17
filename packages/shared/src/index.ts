@@ -377,3 +377,83 @@ export interface RankingResponse {
   vacancyTitle: string;
   candidates: RankingCandidate[];
 }
+
+// ─── Duplicados (hito 6) ──────────────────────────────────────────────────────
+
+/** Capa que detectó el posible duplicado: reglas (Capa 1, MVP) o IA (Capa 2, fase 2). */
+export const DuplicateLayer = {
+  RULES: 'RULES',
+  AI: 'AI',
+} as const;
+export type DuplicateLayer = (typeof DuplicateLayer)[keyof typeof DuplicateLayer];
+
+/** Decisión del head hunter sobre un posible duplicado. La IA marca; la persona decide. */
+export const DuplicateResolution = {
+  CONFIRMED: 'CONFIRMED',
+  DISMISSED: 'DISMISSED',
+} as const;
+export type DuplicateResolution = (typeof DuplicateResolution)[keyof typeof DuplicateResolution];
+
+/**
+ * Resolver una marca de duplicado. `CONFIRMED` = es la misma persona; `DISMISSED` = son distintas.
+ * `rejectApplicationId` (opcional, solo con CONFIRMED) descarta esa postulación: cuál se descarta
+ * lo elige la persona, nunca la IA automáticamente.
+ */
+export const resolveDuplicateSchema = z.object({
+  resolution: z.enum([DuplicateResolution.CONFIRMED, DuplicateResolution.DISMISSED]),
+  rejectApplicationId: z.string().min(1).optional(),
+});
+export type ResolveDuplicateRequest = z.infer<typeof resolveDuplicateSchema>;
+
+/** Postulación en su forma breve para el listado de posibles duplicados. */
+export interface DuplicateCandidateBrief {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  cvFileName: string;
+  status: ApplicationStatus;
+  score: number | null;
+}
+
+/** Un par marcado como posible duplicado: la postulación nueva y la previa a la que se parece. */
+export interface DuplicatePair {
+  flagId: string;
+  confidence: number;
+  evidence: string;
+  layer: DuplicateLayer;
+  resolution: DuplicateResolution | null;
+  createdAt: string;
+  /** La postulación más nueva (sobre la que cuelga la marca). */
+  application: DuplicateCandidateBrief;
+  /** La postulación previa a la que se parece. */
+  matched: DuplicateCandidateBrief;
+}
+
+/** Posibles duplicados de una plaza. Pendientes primero; los resueltos quedan como historial. */
+export interface DuplicatesResponse {
+  vacancyId: string;
+  vacancyTitle: string;
+  pairs: DuplicatePair[];
+}
+
+/** Candidato con todo su detalle para el comparador lado a lado (identidad + score + desglose). */
+export interface ComparisonCandidate {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  salaryExpectation: number | null;
+  cvFileName: string;
+  status: ApplicationStatus;
+  score: number | null;
+  justification: string | null;
+  breakdown: RankingBreakdownItem[];
+  createdAt: string;
+}
+
+/** Comparación de 2 CVs lado a lado. La decisión (misma persona o no) es del head hunter. */
+export interface DuplicateComparisonResponse {
+  left: ComparisonCandidate;
+  right: ComparisonCandidate;
+}

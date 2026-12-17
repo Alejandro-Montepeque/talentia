@@ -12,6 +12,7 @@ import { ProcessesModule } from './modules/processes/processes.module';
 import { VacanciesModule } from './modules/vacancies/vacancies.module';
 import { ApplicationsModule } from './modules/applications/applications.module';
 import { ScoringModule } from './modules/scoring/scoring.module';
+import { DuplicatesModule } from './modules/duplicates/duplicates.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -26,6 +27,7 @@ import { HealthController } from './health.controller';
     VacanciesModule,
     ApplicationsModule,
     ScoringModule,
+    DuplicatesModule,
   ],
   controllers: [HealthController],
   providers: [

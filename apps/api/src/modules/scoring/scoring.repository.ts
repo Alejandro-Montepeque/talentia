@@ -18,9 +18,11 @@ export class ScoringRepository {
     analysis: AnalyzeResponse,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      // Re-análisis: borra lo anterior de esta postulación antes de volver a escribir.
+      // Re-análisis: borra lo anterior de esta postulación antes de volver a escribir. Solo la capa
+      // IA es dueña del scoring; las marcas por reglas (Capa 1) las maneja el módulo `duplicates`
+      // en su propio flujo, así que un re-score NO las toca (ver ADR 0008).
       await tx.score.deleteMany({ where: { applicationId } });
-      await tx.duplicateFlag.deleteMany({ where: { applicationId } });
+      await tx.duplicateFlag.deleteMany({ where: { applicationId, layer: DuplicateLayer.AI } });
 
       await tx.score.create({
         data: {
@@ -42,6 +44,8 @@ export class ScoringRepository {
       });
 
       if (analysis.duplicate_flags.length > 0) {
+        // Lo que devuelve la IA es la Capa 2 (IA): se persiste siempre como AI. La Capa 1 (reglas)
+        // la escribe el módulo `duplicates`, no el scoring.
         await tx.duplicateFlag.createMany({
           data: analysis.duplicate_flags.map((d) => ({
             companyId,
@@ -49,8 +53,9 @@ export class ScoringRepository {
             matchedApplicationId: d.matched_application_id,
             confidence: d.confidence,
             evidence: d.evidence,
-            layer: d.layer === 'ai' ? DuplicateLayer.AI : DuplicateLayer.RULES,
+            layer: DuplicateLayer.AI,
           })),
+          skipDuplicates: true,
         });
       }
     });

@@ -40,7 +40,8 @@ export class ApplicationsRepository {
       where: { vacancyId, companyId: tenantId },
       include: {
         score: { include: { breakdown: { orderBy: { position: 'asc' } } } },
-        _count: { select: { duplicateFlags: true } },
+        // Solo marcas pendientes: las que el head hunter ya resolvió no cuentan como duplicado.
+        _count: { select: { duplicateFlags: { where: { resolution: null } } } },
       },
     });
   }
@@ -50,6 +51,39 @@ export class ApplicationsRepository {
     return this.prisma.application.updateMany({
       where: { id, companyId: tenantId },
       data: { status },
+    });
+  }
+
+  /** Identidad (nombre/correo/teléfono) de todas las postulaciones de una plaza — para detectar duplicados. */
+  findIdentitiesByVacancy(companyId: string, vacancyId: string) {
+    return this.prisma.application.findMany({
+      where: { vacancyId, companyId },
+      select: { id: true, fullName: true, email: true, phone: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /** Postulaciones por id dentro de una plaza, en forma breve + score (para el listado de duplicados). */
+  findBriefByIds(companyId: string, vacancyId: string, ids: string[]) {
+    return this.prisma.application.findMany({
+      where: { id: { in: ids }, vacancyId, companyId },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        cvFileName: true,
+        status: true,
+        score: { select: { value: true } },
+      },
+    });
+  }
+
+  /** Postulaciones por id dentro de una plaza, con score + desglose (para el comparador lado a lado). */
+  findDetailByIds(companyId: string, vacancyId: string, ids: string[]) {
+    return this.prisma.application.findMany({
+      where: { id: { in: ids }, vacancyId, companyId },
+      include: { score: { include: { breakdown: { orderBy: { position: 'asc' } } } } },
     });
   }
 }

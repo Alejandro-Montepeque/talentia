@@ -4,7 +4,10 @@ import { ApplicationStatus } from '@prisma/client';
 import {
   ApplicationReceiptResponse,
   ApplicationSummary,
+  ComparisonCandidate,
   CreateApplicationRequest,
+  DuplicateCandidateBrief,
+  RankingBreakdownItem,
   RankingCandidate,
   RankingResponse,
 } from '@talentia/shared';
@@ -28,6 +31,16 @@ export interface ApplicationForScoring {
     phone: string | null;
     salaryExpectation: number | null;
   };
+}
+
+/** Identidad de una postulación (nombre/correo/teléfono): lo que el módulo de duplicados compara. */
+export interface ApplicationIdentity {
+  id: string;
+  companyId: string;
+  vacancyId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
 }
 
 @Injectable()
@@ -156,6 +169,103 @@ export class ApplicationsService {
     });
 
     return { vacancyId: vacancy.id, vacancyTitle: vacancy.title, candidates };
+  }
+
+  /**
+   * Re-encola el análisis de IA de una postulación del tenant. Útil cuando el primer intento
+   * falló o se perdió (el scoring es por evento en memoria, sin reintento): re-emite el evento y
+   * el scoring vuelve a analizar — `scoreApplication` es idempotente (reemplaza el resultado previo).
+   */
+  async requeueForScoring(tenantId: string, vacancyId: string, id: string): Promise<void> {
+    await this.vacancies.get(tenantId, vacancyId); // 404 si la plaza no es del tenant
+    const a = await this.repo.findById(id);
+    if (!a || a.companyId !== tenantId || a.vacancyId !== vacancyId) {
+      throw new NotFoundException('Postulación no encontrada');
+    }
+    this.events.emit(APPLICATION_RECEIVED, { applicationId: a.id } as ApplicationReceivedEvent);
+  }
+
+  /** Identidad de una postulación por id (uso del módulo duplicados, regla #3). Null si no existe. */
+  async getIdentity(id: string): Promise<ApplicationIdentity | null> {
+    const a = await this.repo.findById(id);
+    if (!a) return null;
+    return {
+      id: a.id,
+      companyId: a.companyId,
+      vacancyId: a.vacancyId,
+      fullName: a.fullName,
+      email: a.email,
+      phone: a.phone,
+    };
+  }
+
+  /** Identidad de todas las postulaciones de una plaza del tenant (para detectar duplicados). */
+  async listIdentitiesForVacancy(
+    companyId: string,
+    vacancyId: string,
+  ): Promise<ApplicationIdentity[]> {
+    const rows = await this.repo.findIdentitiesByVacancy(companyId, vacancyId);
+    return rows.map((r) => ({
+      id: r.id,
+      companyId,
+      vacancyId,
+      fullName: r.fullName,
+      email: r.email,
+      phone: r.phone,
+    }));
+  }
+
+  /** Forma breve (+ score) de varias postulaciones de una plaza del tenant, para el listado de duplicados. */
+  async getBriefsByIds(
+    companyId: string,
+    vacancyId: string,
+    ids: string[],
+  ): Promise<DuplicateCandidateBrief[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.repo.findBriefByIds(companyId, vacancyId, ids);
+    return rows.map((r) => ({
+      id: r.id,
+      fullName: r.fullName,
+      email: r.email,
+      phone: r.phone,
+      cvFileName: r.cvFileName,
+      status: r.status,
+      score: r.score ? r.score.value : null,
+    }));
+  }
+
+  /** Detalle completo (score + desglose con pesos) de postulaciones de una plaza, para el comparador. */
+  async getComparisonByIds(
+    tenantId: string,
+    vacancyId: string,
+    ids: string[],
+  ): Promise<ComparisonCandidate[]> {
+    const vacancy = await this.vacancies.get(tenantId, vacancyId); // 404 si no es del tenant
+    const weightByLabel = new Map(vacancy.criteria.map((c) => [c.label, c.weight]));
+    const rows = await this.repo.findDetailByIds(tenantId, vacancyId, ids);
+    return rows.map((r) => ({
+      id: r.id,
+      fullName: r.fullName,
+      email: r.email,
+      phone: r.phone,
+      salaryExpectation: r.salaryExpectation == null ? null : r.salaryExpectation.toNumber(),
+      cvFileName: r.cvFileName,
+      status: r.status,
+      score: r.score ? r.score.value : null,
+      justification: r.score ? r.score.justification : null,
+      breakdown: r.score
+        ? r.score.breakdown.map(
+            (b): RankingBreakdownItem => ({
+              criterion: b.criterion,
+              kind: b.kind,
+              met: b.met,
+              weight: weightByLabel.get(b.criterion) ?? 0,
+              evidence: b.evidence,
+            }),
+          )
+        : [],
+      createdAt: r.createdAt.toISOString(),
+    }));
   }
 
   /** Aprobar o descartar: la decisión es del head hunter (ADR / principio rector). */
