@@ -19,7 +19,10 @@ const dto = { fullName: 'María Alas', email: 'maria@correo.com', phone: null, s
 describe('ApplicationsService', () => {
   let service: ApplicationsService;
   let repo: jest.Mocked<
-    Pick<ApplicationsRepository, 'create' | 'findByVacancy' | 'updateStatus' | 'findRankingByVacancy'>
+    Pick<
+      ApplicationsRepository,
+      'create' | 'findById' | 'findByVacancy' | 'updateStatus' | 'findRankingByVacancy'
+    >
   >;
   let vacancies: jest.Mocked<Pick<VacanciesService, 'resolveOpenBySlug' | 'get'>>;
   let storage: jest.Mocked<CvStorage>;
@@ -28,6 +31,7 @@ describe('ApplicationsService', () => {
   beforeEach(() => {
     repo = {
       create: jest.fn(),
+      findById: jest.fn(),
       findByVacancy: jest.fn(),
       updateStatus: jest.fn(),
       findRankingByVacancy: jest.fn(),
@@ -125,6 +129,25 @@ describe('ApplicationsService', () => {
     expect(media.duplicateCount).toBe(2);
     expect(media.breakdown[0]).toMatchObject({ criterion: 'PHP', weight: 30, met: 'CUMPLE' });
     expect(res.candidates.find((c) => c.id === 'a-sin')!.score).toBeNull();
+  });
+
+  it('requeueForScoring re-emite el evento de análisis para una postulación del tenant', async () => {
+    vacancies.get.mockResolvedValue({ id: 'v1' } as never);
+    repo.findById.mockResolvedValue({ id: 'app1', companyId: 'tenant-A', vacancyId: 'v1' } as never);
+
+    await service.requeueForScoring('tenant-A', 'v1', 'app1');
+
+    expect(events.emit).toHaveBeenCalledWith(APPLICATION_RECEIVED, { applicationId: 'app1' });
+  });
+
+  it('requeueForScoring lanza NotFound si la postulación es de otro tenant', async () => {
+    vacancies.get.mockResolvedValue({ id: 'v1' } as never);
+    repo.findById.mockResolvedValue({ id: 'app1', companyId: 'tenant-B', vacancyId: 'v1' } as never);
+
+    await expect(service.requeueForScoring('tenant-A', 'v1', 'app1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(events.emit).not.toHaveBeenCalled();
   });
 
   it('decide lanza NotFound si no se actualizó nada (postulación de otra empresa)', async () => {

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { decideApplicationSchema, type DecideApplicationRequest } from '@talentia/shared';
 import { CurrentTenant } from '../../shared/tenant/current-tenant.decorator';
 import { ZodValidationPipe } from '../../shared/validation/zod-validation.pipe';
@@ -18,6 +18,17 @@ export class ApplicationsController {
   @Get('ranking')
   ranking(@CurrentTenant() tenantId: string, @Param('vacancyId') vacancyId: string) {
     return this.applications.getRanking(tenantId, vacancyId);
+  }
+
+  /** Re-encola el análisis de IA de una postulación (si el primero falló o se perdió). 202: corre async. */
+  @Post(':id/reanalyze')
+  @HttpCode(202)
+  reanalyze(
+    @CurrentTenant() tenantId: string,
+    @Param('vacancyId') vacancyId: string,
+    @Param('id') id: string,
+  ) {
+    return this.applications.requeueForScoring(tenantId, vacancyId, id);
   }
 
   /** Aprobar o descartar: la decisión es del head hunter, nunca automática. */
