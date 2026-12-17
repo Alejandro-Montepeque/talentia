@@ -1,12 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type {
-  CriterionMet,
-  RankingCandidate,
-  RankingResponse,
-  VacancySummary,
-} from '@talentia/shared';
+import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CriterionMet, RankingCandidate, RankingResponse } from '@talentia/shared';
 import { Panel, PageHeader } from '@/components/brand/panel';
 import { Pill } from '@/components/brand/pill';
 import { ChipIA } from '@/components/brand/chip-ia';
@@ -15,6 +11,7 @@ import { BarraDecision } from '@/components/brand/barra-decision';
 import { Button } from '@/components/ui/button';
 import { Download, Doc, Flag, Check, X, Spark } from '@/components/brand/icons';
 import { api } from '@/lib/api';
+import { qk } from '@/lib/query-keys';
 
 function CumpleIcon({ met }: { met: CriterionMet }) {
   if (met === 'CUMPLE')
@@ -66,56 +63,80 @@ const ESTADO_PILL: Record<string, string> = {
 };
 
 export default function CandidatosPage() {
-  const [vacancies, setVacancies] = useState<VacancySummary[]>([]);
+  const queryClient = useQueryClient();
   const [vacancyId, setVacancyId] = useState('');
-  const [ranking, setRanking] = useState<RankingResponse | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  // Plazas (para elegir de cuál ver el ranking).
+  const vacanciesQuery = useQuery({ queryKey: qk.vacancies, queryFn: api.listVacancies });
+  const vacancies = useMemo(() => vacanciesQuery.data ?? [], [vacanciesQuery.data]);
+
+  // Selección inicial de plaza.
   useEffect(() => {
-    api
-      .listVacancies()
-      .then((vs) => {
-        setVacancies(vs);
-        if (vs.length) setVacancyId(vs[0].id);
-        else setLoading(false);
-      })
-      .catch((e: Error) => {
-        setError(e.message);
-        setLoading(false);
-      });
-  }, []);
+    if (!vacancyId && vacancies.length) setVacancyId(vacancies[0].id);
+  }, [vacancies, vacancyId]);
 
-  // Ranking de la plaza seleccionada.
+  // Ranking de la plaza. Mientras haya candidatos sin score, sondea solo cada 5s (análisis async).
+  const rankingQuery = useQuery({
+    queryKey: qk.ranking(vacancyId),
+    queryFn: () => api.getRanking(vacancyId),
+    enabled: !!vacancyId,
+    refetchInterval: (query) => {
+      const r = query.state.data;
+      return r && r.candidates.some((c) => c.score == null) ? 5000 : false;
+    },
+  });
+  const ranking = rankingQuery.data ?? null;
+  const candidatos = useMemo(() => ranking?.candidates ?? [], [ranking]);
+
+  // Mantiene una selección válida cuando cambia el ranking o la plaza.
   useEffect(() => {
-    if (!vacancyId) return;
-    setLoading(true);
-    setError(null);
-    api
-      .getRanking(vacancyId)
-      .then((r) => {
-        setRanking(r);
-        setSelId(r.candidates[0]?.id ?? null);
-      })
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [vacancyId]);
+    if (candidatos.length && !candidatos.some((c) => c.id === selId)) {
+      setSelId(candidatos[0].id);
+    } else if (!candidatos.length && selId) {
+      setSelId(null);
+    }
+  }, [candidatos, selId]);
 
-  const candidatos = ranking?.candidates ?? [];
   const seleccionado = candidatos.find((c) => c.id === selId) ?? null;
   const posicion = candidatos.findIndex((c) => c.id === selId);
 
-  async function decidir(decision: 'APPROVED' | 'REJECTED') {
+  // Decidir: optimista (se ve al instante) y luego revalida contra el server.
+  const decideMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'APPROVED' | 'REJECTED' }) =>
+      api.decideApplication(vacancyId, id, { status }),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: qk.ranking(vacancyId) });
+      const prev = queryClient.getQueryData<RankingResponse>(qk.ranking(vacancyId));
+      if (prev) {
+        queryClient.setQueryData<RankingResponse>(qk.ranking(vacancyId), {
+          ...prev,
+          candidates: prev.candidates.map((c) => (c.id === id ? { ...c, status } : c)),
+        });
+      }
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(qk.ranking(vacancyId), ctx.prev);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: qk.ranking(vacancyId) }),
+  });
+
+  // Re-encolar análisis: tras lanzarlo, el refetchInterval del ranking sondea hasta que aparezca el score.
+  const reanalyzeMutation = useMutation({
+    mutationFn: (id: string) => api.reanalyzeApplication(vacancyId, id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.ranking(vacancyId) }),
+  });
+
+  function decidir(decision: 'APPROVED' | 'REJECTED') {
     if (!seleccionado || !vacancyId) return;
-    await api.decideApplication(vacancyId, seleccionado.id, { status: decision });
-    setRanking((r) =>
-      r
-        ? { ...r, candidates: r.candidates.map((c) => (c.id === seleccionado.id ? { ...c, status: decision } : c)) }
-        : r,
-    );
+    decideMutation.mutate({ id: seleccionado.id, status: decision });
   }
+
+  const reanalizando =
+    reanalyzeMutation.isPending && reanalyzeMutation.variables === seleccionado?.id;
+
+  const error = vacanciesQuery.error ?? rankingQuery.error;
+  const loading = vacanciesQuery.isPending || (!!vacancyId && rankingQuery.isPending);
 
   return (
     <div className="space-y-6">
@@ -142,7 +163,9 @@ export default function CandidatosPage() {
       )}
 
       {error && (
-        <Panel className="p-6 text-[13.5px] text-danger-deep">No se pudo cargar el ranking: {error}</Panel>
+        <Panel className="p-6 text-[13.5px] text-danger-deep">
+          No se pudo cargar el ranking: {error instanceof Error ? error.message : 'error'}
+        </Panel>
       )}
 
       {loading && !error && <Panel className="p-6 text-[13.5px] text-ink-faint">Cargando…</Panel>}
@@ -256,8 +279,21 @@ export default function CandidatosPage() {
                   </ul>
                 </div>
               ) : (
-                <div className="rounded-xl border border-border bg-muted/40 p-4 text-[13px] text-ink-faint">
-                  El desglose aparecerá cuando la IA termine de puntuar este CV.
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/40 p-4 text-[13px] text-ink-faint">
+                  <span className="flex-1 min-w-[12rem]">
+                    {reanalizando
+                      ? 'Re-analizando con IA… esto puede tardar hasta un minuto.'
+                      : 'Este CV no tiene score. Pudo fallar el análisis o perderse en un reinicio. Vuelve a lanzarlo:'}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => reanalyzeMutation.mutate(seleccionado.id)}
+                    disabled={reanalizando}
+                  >
+                    <Spark className="h-4 w-4" />
+                    {reanalizando ? 'Re-analizando…' : 'Re-analizar'}
+                  </Button>
                 </div>
               )}
 

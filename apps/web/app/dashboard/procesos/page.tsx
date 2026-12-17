@@ -1,24 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import type { ProcessSummary } from '@talentia/shared';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { qk } from '@/lib/query-keys';
 import { Panel, PageHeader } from '@/components/brand/panel';
 import { Pill } from '@/components/brand/pill';
 import { Button } from '@/components/ui/button';
 import { Plus, Procesos as ProcesosIcon, ChevronRight } from '@/components/brand/icons';
 
 export default function ProcesosPage() {
-  const [procesos, setProcesos] = useState<ProcessSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .listProcesses()
-      .then(setProcesos)
-      .catch((err) => setError(err instanceof Error ? err.message : 'No se pudieron cargar los procesos'));
-  }, []);
+  const {
+    data: procesos,
+    error,
+    isPending,
+  } = useQuery({ queryKey: qk.processes, queryFn: api.listProcesses });
 
   return (
     <div className="space-y-6">
@@ -43,10 +39,12 @@ export default function ProcesosPage() {
       </div>
 
       {error && (
-        <p className="rounded-xl bg-danger-bg px-4 py-3 text-sm text-danger-deep">{error}</p>
+        <p className="rounded-xl bg-danger-bg px-4 py-3 text-sm text-danger-deep">
+          {error instanceof Error ? error.message : 'No se pudieron cargar los procesos'}
+        </p>
       )}
 
-      {!procesos && !error && <p className="text-sm text-ink-muted">Cargando procesos…</p>}
+      {isPending && <p className="text-sm text-ink-muted">Cargando procesos…</p>}
 
       {procesos && (
         <div className="grid gap-4 md:grid-cols-2">

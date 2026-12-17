@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { VacancyStatus, type VacancySummary } from '@talentia/shared';
+import { useQuery } from '@tanstack/react-query';
+import { VacancyStatus } from '@talentia/shared';
 import { api } from '@/lib/api';
+import { qk } from '@/lib/query-keys';
 import { Panel, PageHeader } from '@/components/brand/panel';
 import { Pill } from '@/components/brand/pill';
 import { Button } from '@/components/ui/button';
@@ -24,17 +25,11 @@ const estadoLabel: Record<VacancyStatus, string> = {
 };
 
 export default function PlazasPage() {
-  const [plazas, setPlazas] = useState<VacancySummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .listVacancies()
-      .then(setPlazas)
-      .catch((err) =>
-        setError(err instanceof Error ? err.message : 'No se pudieron cargar las plazas'),
-      );
-  }, []);
+  const {
+    data: plazas,
+    error,
+    isPending,
+  } = useQuery({ queryKey: qk.vacancies, queryFn: api.listVacancies });
 
   return (
     <div className="space-y-6">
@@ -48,10 +43,12 @@ export default function PlazasPage() {
       </PageHeader>
 
       {error && (
-        <p className="rounded-xl bg-danger-bg px-4 py-3 text-sm text-danger-deep">{error}</p>
+        <p className="rounded-xl bg-danger-bg px-4 py-3 text-sm text-danger-deep">
+          {error instanceof Error ? error.message : 'No se pudieron cargar las plazas'}
+        </p>
       )}
 
-      {!plazas && !error && <p className="text-sm text-ink-muted">Cargando plazas…</p>}
+      {isPending && <p className="text-sm text-ink-muted">Cargando plazas…</p>}
 
       {plazas && plazas.length === 0 && (
         <Panel className="flex flex-col items-center gap-3 p-10 text-center">
